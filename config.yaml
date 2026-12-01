@@ -1,0 +1,23 @@
+app:
+  name: "AI FACE SWAP PRO"
+  version: "1.0.0"
+  language: "vi"
+
+hardware:
+  prefer_gpu: true
+  vram_limit_gb: 6
+  execution_threads: 4
+
+processing:
+  default_preset: "high"
+  similarity_threshold: 0.45
+  color_match_strength: 0.85
+  enhancer_blend: 0.30
+  temporal_smoothing: 0.65
+  use_seamless_clone: true
+  chunk_size_frames: 500
+
+quality_assurance:
+  min_identity_score: 0.55
+  max_color_delta_e: 18.0
+  min_sharpness_var: 45.0
