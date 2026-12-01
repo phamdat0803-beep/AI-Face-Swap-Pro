@@ -1,0 +1,81 @@
+name: Build AI FACE SWAP PRO (Windows x64)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: 1. Tải mã nguồn dự án
+        uses: actions/checkout@v4
+
+      - name: 2. Cài đặt Python 3.10 (64-bit)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          architecture: "x64"
+
+      - name: 3. Cài đặt thư viện AI & Công cụ biên dịch
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip wheel setuptools cython
+          pip install numpy==1.26.4
+          pip install -r requirements.txt
+
+      - name: 4. Kiểm tra cú pháp & kết nối module trước khi đóng gói
+        shell: pwsh
+        run: |
+          python -m py_compile app.py core/*.py ui/*.py
+          python -c "import core.paths, core.hardware, core.model_manager, core.color_blending, core.temporal_engine, core.quality_checker, core.face_analyzer, core.face_swapper, core.video_processor; print('ALL CORE MODULES OK')"
+
+      - name: 5. Cài đặt FFmpeg để tích hợp vào phần mềm
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          $ffmpegPath = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue).Source
+          if (-not $ffmpegPath) {
+            $ffmpegPath = (Get-ChildItem -Path "C:\ProgramData\chocolatey\lib\ffmpeg" -Filter "ffmpeg.exe" -Recurse | Select-Object -First 1).FullName
+          }
+          Write-Host "FFmpeg found at: $ffmpegPath"
+          Copy-Item $ffmpegPath -Destination "ffmpeg.exe"
+
+      - name: 6. Đóng gói ứng dụng Windows bằng PyInstaller
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm AI_FaceSwap_Pro.spec
+          Copy-Item "ffmpeg.exe" -Destination "dist\AI_FaceSwap_Pro\ffmpeg.exe"
+          Copy-Item "README.txt" -Destination "dist\AI_FaceSwap_Pro\README.txt"
+
+      - name: 7. Tạo bản chạy ngay AI_FaceSwap_Portable.zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "release" | Out-Null
+          Compress-Archive -Path "dist\AI_FaceSwap_Pro\*" -DestinationPath "release\AI_FaceSwap_Portable.zip" -Force
+
+      - name: 8. Tạo bộ cài đặt AI_FaceSwap_Setup.exe bằng Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "installer\AI_FaceSwap_Setup.iss"
+          Get-ChildItem "release"
+
+      - name: 9. Đưa AI_FaceSwap_Setup.exe lên mục tải xuống (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI_FaceSwap_Setup_Windows_x64
+          path: release/AI_FaceSwap_Setup.exe
+          if-no-files-found: error
+
+      - name: 10. Đưa AI_FaceSwap_Portable.zip lên mục tải xuống (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI_FaceSwap_Portable_Windows_x64
+          path: release/AI_FaceSwap_Portable.zip
+          if-no-files-found: error
